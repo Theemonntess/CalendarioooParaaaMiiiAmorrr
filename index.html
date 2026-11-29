@@ -813,14 +813,18 @@ img.fx-bit{width:46px;height:auto}
   const TZ = "Europe/Madrid";
   const TKEY = KEY + "_t";
   const dateFmt = new Intl.DateTimeFormat("en-CA", {timeZone:TZ, year:"numeric", month:"2-digit", day:"2-digit"});
-  let netOffset = null;   // diferencia entre la hora real (internet) y el reloj del dispositivo
+  let netTimeBase = null; // hora del servidor al sincronizar
+  let perfTimeBase = 0;   // reloj monotónico del navegador (no depende del reloj del PC)
   let lastSeen = 0;       // última hora fiable vista: el tiempo nunca puede ir hacia atrás
   try { lastSeen = Number(localStorage.getItem(TKEY)) || 0; } catch (_) {}
   function now() {
-    let t = Date.now();
-    if (netOffset !== null) t += netOffset;                // hora real de internet
-    else if (t < lastSeen) t = lastSeen;                   // sin internet: detecta reloj atrasado
-    if (netOffset !== null || t > lastSeen) {
+    // Tras sincronizar, avanzamos usando performance.now(), que no cambia
+    // aunque el usuario modifique el reloj del sistema mientras la página está abierta.
+    let t = netTimeBase !== null
+      ? netTimeBase + (performance.now() - perfTimeBase)
+      : Math.max(Date.now(), lastSeen);
+    if (t < lastSeen) t = lastSeen;
+    if (t > lastSeen) {
       lastSeen = t;
       try { localStorage.setItem(TKEY, String(Math.round(t))); } catch (_) {}
     }
@@ -869,22 +873,42 @@ img.fx-bit{width:46px;height:auto}
       {transform:"translateX(-4px)"},{transform:"translateX(0)"}
     ], {duration:360, easing:"ease-in-out"});
   }
-  // Hora real desde internet para que cambiar el reloj del móvil no sirva de nada
+  // Sincroniza con la cabecera Date del propio alojamiento (GitHub Pages).
+  // Al ser una petición al mismo dominio no depende de APIs externas ni de CORS.
   async function syncTime() {
-    const sources = [
-      ["https://worldtimeapi.org/api/timezone/Etc/UTC", j => j.unixtime * 1000],
-      ["https://timeapi.io/api/Time/current/zone?timeZone=UTC", j => Date.parse(j.dateTime.replace(/(\.\d{3})\d*/, "$1") + "Z")]
-    ];
-    for (const [url, pick] of sources) {
-      try {
-        const ctl = new AbortController();
-        const to = setTimeout(() => ctl.abort(), 4000);
-        const t0 = Date.now();
-        const r = await fetch(url, {cache:"no-store", signal:ctl.signal});
-        const real = pick(await r.json());
-        clearTimeout(to);
-        if (Number.isFinite(real)) { netOffset = real - (t0 + Date.now()) / 2; refresh(); return; }
-      } catch (_) {}
+    const ctl = new AbortController();
+    const timeout = setTimeout(() => ctl.abort(), 5000);
+    const perfStart = performance.now();
+    try {
+      const clockUrl = new URL(location.href);
+      clockUrl.hash = "";
+      clockUrl.searchParams.set("_clock_check", String(Date.now()));
+      const response = await fetch(clockUrl.href, {
+        method: "HEAD",
+        cache: "no-store",
+        credentials: "same-origin",
+        signal: ctl.signal
+      });
+      const perfEnd = performance.now();
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const dateHeader = response.headers.get("Date");
+      const serverTime = dateHeader ? Date.parse(dateHeader) : NaN;
+      if (!Number.isFinite(serverTime)) throw new Error("El servidor no ha enviado una cabecera Date válida");
+
+      // La cabecera Date tiene precisión de segundos; usamos el punto medio
+      // de la petición para compensar aproximadamente la latencia.
+      netTimeBase = serverTime + (perfEnd - perfStart) / 2;
+      perfTimeBase = perfEnd;
+      lastSeen = Math.max(lastSeen, netTimeBase);
+      try { localStorage.setItem(TKEY, String(Math.round(lastSeen))); } catch (_) {}
+      console.info("Hora sincronizada con el servidor de GitHub Pages.");
+      refresh();
+    } catch (error) {
+      // No se consultan servicios externos: si el alojamiento no responde,
+      // se usa la hora local y se conserva la protección contra retrocesos.
+      console.warn("No se pudo sincronizar la hora con GitHub Pages; se usará la hora del dispositivo.", error.name === "AbortError" ? "Tiempo de espera agotado" : error.message);
+    } finally {
+      clearTimeout(timeout);
     }
   }
   gifts.forEach(([title], index) => {
