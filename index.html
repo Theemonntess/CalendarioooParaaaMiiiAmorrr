@@ -591,6 +591,33 @@ img.fx-bit{width:46px;height:auto}
     p.then(url => { if (!url) fileCache.delete(key); });   // si falta, se vuelve a buscar la próxima vez
     return p;
   }
+  // Comprueba todos los recursos previstos y muestra el resultado en la consola de Chrome.
+  // Los archivos deben estar junto a este HTML (o en la misma ruta relativa).
+  const ASSET_CHECKS = [
+    { name:"Foto día 3", base:"dia3", kind:"img", exts:IMG_EXT, required:true },
+    { name:"Foto día 9", base:"dia9", kind:"img", exts:IMG_EXT, required:true },
+    { name:"Portada canción día 4", base:"dia4", kind:"img", exts:IMG_EXT, required:true },
+    { name:"Audio día 8", base:"dia8", kind:"audio", exts:AUDIO_EXT, required:true },
+    { name:"Vídeo día 19", base:"dia19", kind:"video", exts:VIDEO_EXT, required:true },
+    { name:"Portada vídeo día 19", base:"dia19", kind:"img", exts:IMG_EXT, required:false }
+  ];
+  Promise.all(ASSET_CHECKS.map(async asset => ({
+    ...asset, url: await findFile(asset.base, asset.kind, asset.exts)
+  }))).then(results => {
+    const found = results.filter(item => item.url);
+    const missingRequired = results.filter(item => item.required && !item.url);
+    const missingOptional = results.filter(item => !item.required && !item.url);
+    console.group("%cCalendario Valeria · Comprobación de archivos", "color:#d8799a;font-weight:bold");
+    found.forEach(item => console.log("%c✓ " + item.name + ": " + item.url, "color:#269b62"));
+    missingRequired.forEach(item => console.warn("✗ No localizado: " + item.name + " (" + item.base + ".*)"));
+    missingOptional.forEach(item => console.info("○ Opcional no localizado: " + item.name));
+    if (missingRequired.length === 0) {
+      console.log("%cTodos los archivos localizados", "color:#269b62;font-weight:bold;font-size:13px");
+    } else {
+      console.warn("Faltan " + missingRequired.length + " archivo(s) necesario(s).");
+    }
+    console.groupEnd();
+  });
   findFile("dia4", "img", IMG_EXT).then(u => {
     if (u) { const c = document.getElementById("song-cover"); c.src = u; c.style.display = ""; }
   });
