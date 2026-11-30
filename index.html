@@ -580,11 +580,14 @@ img.fx-bit{width:46px;height:auto}
     const p = new Promise(resolve => {
       let i = 0;
       const next = () => {
-        if (i >= exts.length) return resolve(null);
+        if (i >= exts.length) {
+          console.warn(`[calendario] ❌ No encuentro ${base}.* (probé: ${exts.map(x => base + "." + x).join(", ")}). Súbelo con ese nombre exacto, en minúsculas, a la misma carpeta que el HTML.`);
+          return resolve(null);
+        }
         const url = `${base}.${exts[i++]}`;
         let probe;
-        if (kind === "img") { probe = new Image(); probe.onload = () => resolve(url); }
-        else { probe = document.createElement(kind); probe.preload = "metadata"; probe.onloadedmetadata = () => resolve(url); }
+        if (kind === "img") { probe = new Image(); probe.onload = () => { console.log(`[calendario] ✅ ${url} encontrado`); resolve(url); }; }
+        else { probe = document.createElement(kind); probe.preload = "metadata"; probe.onloadedmetadata = () => { console.log(`[calendario] ✅ ${url} encontrado`); resolve(url); }; }
         probe.onerror = next;
         probe.src = url;
       };
@@ -594,6 +597,7 @@ img.fx-bit{width:46px;height:auto}
     p.then(url => { if (!url) fileCache.delete(key); });   // si falta, se vuelve a buscar la próxima vez
     return p;
   }
+  PHOTO_DAYS.forEach(d => findFile(`dia${d}`, "img", IMG_EXT));   // comprueba las fotos al cargar
   findFile("dia4", "img", IMG_EXT).then(u => {
     if (u) { const c = document.getElementById("song-cover"); c.src = u; c.style.display = ""; }
   });
@@ -836,7 +840,10 @@ img.fx-bit{width:46px;height:auto}
     document.getElementById("voice").classList.toggle("locked", !open);
     document.getElementById("voice-lock").hidden = open;
     if (open) loadVoice();
-    else if (voice.getAttribute("src")) { voice.pause(); voice.removeAttribute("src"); voice.load(); }
+    else {
+      if (!updateVoiceLock.logged) { updateVoiceLock.logged = true; console.log("[calendario] 🔒 dia8 (audio): se comprobará a partir del 8 dic a las 8:00"); }
+      if (voice.getAttribute("src")) { voice.pause(); voice.removeAttribute("src"); voice.load(); }
+    }
   }
   function stateOf(day) {
     const ok = sanitize();   // solo cuentan como abiertos los días seguidos y que ya les toque
@@ -886,11 +893,15 @@ img.fx-bit{width:46px;height:auto}
           const t1 = Date.now();
           const dh = r.headers.get("date");
           const real = dh ? Date.parse(dh) + (Number(r.headers.get("age")) || 0) * 1000 + 500 : NaN;
-          if (r.ok && Number.isFinite(real)) { netOffset = real - (t0 + t1) / 2; refresh(); return; }
+          if (r.ok && Number.isFinite(real)) {
+            netOffset = real - (t0 + t1) / 2; refresh();
+            console.log(`[calendario] 🕒 Hora del servidor: ${new Date(now()).toLocaleString("es-ES", {timeZone:TZ})} (España)`);
+            return;
+          }
         } catch (_) {}
       }
     }
-    // Si se abre el archivo en el ordenador (sin servidor) se usa el reloj del dispositivo con la protección de arriba
+    console.warn("[calendario] 🕒 No pude leer la hora del servidor: se usa el reloj del dispositivo (con protección contra relojes atrasados).");
   }
   gifts.forEach(([title], index) => {
     const day = index + 1;
