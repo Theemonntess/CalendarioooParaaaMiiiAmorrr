@@ -368,7 +368,7 @@ img.fx-bit{width:46px;height:auto}
     catch (_) { /* Si el navegador bloquea el almacenamiento, el calendario sigue funcionando durante esta sesión. */ }
   }
   function updateProgress() {
-    const n = opened.size;
+    const n = sanitize().size;
     document.getElementById("count").textContent = `${n} / 25 abiertos`;
     document.getElementById("fill").style.width = `${n / 25 * 100}%`;
     document.getElementById("progress").setAttribute("aria-valuenow", n);
@@ -839,9 +839,10 @@ img.fx-bit{width:46px;height:auto}
     else if (voice.getAttribute("src")) { voice.pause(); voice.removeAttribute("src"); voice.load(); }
   }
   function stateOf(day) {
-    if (opened.has(day)) return "opened";
+    const ok = sanitize();   // solo cuentan como abiertos los días seguidos y que ya les toque
+    if (ok.has(day)) return "opened";
     if (day > allowedDay() || (day === 8 && !audioUnlocked())) return "locked";   // el día 8 se abre a las 8:00
-    if (day > 1 && !opened.has(day - 1)) return "wait";
+    if (day > 1 && !ok.has(day - 1)) return "wait";
     return "ready";
   }
   const doors = [];
@@ -863,7 +864,8 @@ img.fx-bit{width:46px;height:auto}
   }
   function refresh() {
     const clean = sanitize();
-    if (clean.size !== opened.size) { opened = clean; save(); }
+    // Solo se borra lo inválido cuando la hora ya es fiable (así un reloj mal puesto no borra el progreso)
+    if (netOffset !== null && clean.size !== opened.size) { opened = clean; save(); }
     doors.forEach(([b, d]) => paint(b, d));
     updateVoiceLock();
     updateProgress();
@@ -874,23 +876,21 @@ img.fx-bit{width:46px;height:auto}
       {transform:"translateX(-4px)"},{transform:"translateX(0)"}
     ], {duration:360, easing:"ease-in-out"});
   }
-  // Hora real desde internet para que cambiar el reloj del móvil no sirva de nada
+  // Hora real: primero la del servidor donde está alojado el calendario (sin terceros ni CORS)
   async function syncTime() {
-    const sources = [
-      ["https://worldtimeapi.org/api/timezone/Etc/UTC", j => j.unixtime * 1000],
-      ["https://timeapi.io/api/Time/current/zone?timeZone=UTC", j => Date.parse(j.dateTime.replace(/(\.\d{3})\d*/, "$1") + "Z")]
-    ];
-    for (const [url, pick] of sources) {
-      try {
-        const ctl = new AbortController();
-        const to = setTimeout(() => ctl.abort(), 4000);
-        const t0 = Date.now();
-        const r = await fetch(url, {cache:"no-store", signal:ctl.signal});
-        const real = pick(await r.json());
-        clearTimeout(to);
-        if (Number.isFinite(real)) { netOffset = real - (t0 + Date.now()) / 2; refresh(); return; }
-      } catch (_) {}
+    if (/^https?:$/.test(location.protocol)) {
+      for (const method of ["HEAD", "GET"]) {
+        try {
+          const t0 = Date.now();
+          const r = await fetch(location.pathname + "?_=" + t0, {method, cache:"no-store"});
+          const t1 = Date.now();
+          const dh = r.headers.get("date");
+          const real = dh ? Date.parse(dh) + (Number(r.headers.get("age")) || 0) * 1000 + 500 : NaN;
+          if (r.ok && Number.isFinite(real)) { netOffset = real - (t0 + t1) / 2; refresh(); return; }
+        } catch (_) {}
+      }
     }
+    // Si se abre el archivo en el ordenador (sin servidor) se usa el reloj del dispositivo con la protección de arriba
   }
   gifts.forEach(([title], index) => {
     const day = index + 1;
@@ -899,7 +899,6 @@ img.fx-bit{width:46px;height:auto}
     button.type = "button";
     button.innerHTML = `<span class="number">${day}</span><span class="door-word">Para ti</span><span class="status"></span>`;
     button.addEventListener("click", () => {
-      opened = sanitize();                      // vuelve a comprobar la fecha en cada clic
       const s = stateOf(day);
       if (s === "locked" || s === "wait") { refresh(); shake(button); return; }
       if (s === "ready") { opened.add(day); save(); refresh(); }
