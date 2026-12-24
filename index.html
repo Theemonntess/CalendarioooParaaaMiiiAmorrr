@@ -86,6 +86,8 @@ h1{
 .door.opened{background:#f3dfe5;border-color:#dcb4c0;box-shadow:inset 0 1px 8px rgba(157,91,117,.09)}
 .door.opened .number{color:#a97f89}
 .door.opened .door-word{color:#a98790}
+.door[hidden]{display:none}
+#more h2{margin:6px 0 24px;line-height:1.35}
 .door.locked{cursor:not-allowed;background:rgba(250,238,242,.8)}
 .door.locked:hover{transform:none;box-shadow:var(--shadow);background:rgba(250,238,242,.8)}
 .door.locked .number{color:#d2b4bb}
@@ -319,6 +321,13 @@ img.fx-bit{width:46px;height:auto}
     <button class="close" id="close">Cerrar</button>
   </div>
 </div>
+<div class="modal" id="more" role="dialog" aria-modal="true" aria-labelledby="more-title">
+  <div class="dialog">
+    <img class="modal-kitty" id="more-kitty" alt="">
+    <h2 id="more-title">Espera, aún tengo algo preparado para ti</h2>
+    <button type="button" class="close" id="more-btn">Ver</button>
+  </div>
+</div>
 <div class="fx" id="fx" aria-hidden="true">
   <div class="fx-veil"></div>
   <div class="fx-rays"></div>
@@ -327,6 +336,10 @@ img.fx-bit{width:46px;height:auto}
 </div>
 <script>
 (() => {
+  // ===== MODO DEBUG =====
+  // true  = puedes abrir cualquier regalo sin esperar fechas (no guarda nada, al recargar empieza de cero)
+  // false = modo normal (PONLO EN false ANTES DE REGALARLO)
+  const DEBUG = false;
   const KEY = "calendario_adviento_25_regalos_v1";
   const gifts = [
     ["Una cartita para empezar","Holaaa gorditaaa, durante 25 días vas a tener un detallito mío. Quiero que cada mañana sonrías al abrirlo y este es el primero.\n\nGordaaa, ya llevamos 8 mesess juntitos. Quiero que sepas que eres lo mejor que me ha pasado, amore mio. Te amo muchisisisimo y vamos a durar toda la vida tambien quiero que sepas que eres la niña de mis ojos la que sabe todo lo que me pasa en cada momento tambien la que sabe lo uqe me gusta lo que no y lo mas importante la niña a la que mas quiero en este mundo quiero decirte que eres perfecta y hay muchas cosas mas y esas cosas estan dentro de este calendario te quiero princesa de mi vida."],
@@ -353,25 +366,38 @@ img.fx-bit{width:46px;height:auto}
     ["22 motivos para quererte","1. Porque tu sonrisa me arregla el día.\n2. Porque me miras de una forma que no sé explicar.\n3. Porque tus abrazos son mi sitio favorito.\n4. Porque tu voz me calma.\n5. Porque eres preciosa, y no solo por fuera.\n6. Porque contigo me río hasta de lo más tonto.\n7. Porque me haces mejor persona sin intentarlo.\n8. Porque me cuidas, incluso cuando no me doy cuenta.\n9. Porque eres la mejor niña que he conocido.\n10. Porque me aguantas cuando soy pesado.\n11. Porque siempre sabes qué decirme cuando estoy mal.\n12. Porque me haces sentir que puedo con todo.\n13. Porque tu risa es contagiosa.\n14. Porque haces especiales hasta los planes más simples.\n15. Porque con la lata del reciclaje y todo, me encantan nuestros recuerdos.\n16. Porque sales perfecta hasta en las fotos más random.\n17. Porque eres cariñosa y tierna a tu manera.\n18. Porque me haces ilusión con las cosas más pequeñas.\n19. Porque contigo me imagino un futuro bonito.\n20. Porque a tu lado soy más yo.\n21. Porque 8 meses contigo y quiero muchos más.\n22. Porque eres tú, y con eso me basta."],
     ["Nuestro próximo recuerdo","Todavía nos quedan muchísimas primeras veces, sitios por conocer y recuerdos por crear. Quiero vivirlos contigo."],
     ["Mi deseo para nosotros","Deseo casarnos, tener dos hijos con tu cara, ser felices y comer perdices."],
-    ["Mi regalo final","Valeria, gracias por estar en mi vida. Este calendario termina, pero yo quiero seguir creando contigo muchísimos días bonitos. Te quiero."]
+    ["Mi regalo final","Bebechitaaa te quiero muchitoooo el calendario ya se acabo entiendo que te ponga triste pero y si no acabo de verdad? bueno nose nose pero quiero que sepas que te amo muchsisisisimo y si lo has adivinado es un texto pero aun falta algo mas jejejeje me gusta darte sorpresas y no te lo vas ha esperar te quiero muchito bebechita disfruta esta noche pasatelo genial y quiero que sepas que te quiero muchitooo bebechitaaa teee amoooo."],
+    ["Todavía no se acaba","Gorditaaa, ¿pensabas que ya estaba? Jsjsjs. Quería seguir sacándote sonrisas unos días más."],
+    ["Vale por un capricho","Hoy eliges tú: tu comida favorita, un dulce o lo que te apetezca. Yo me encargo."],
+    ["Lo que más me gusta de estar contigo","Que puedo ser yo mismo, reírme de cualquier tontería y sentir que estoy en casa."],
+    ["Un plan para el año que viene","Quiero que elijamos juntos un sitio al que ir en 2027. Vete pensando cuál."],
+    ["Gracias por este año","Gracias por cada abrazo, cada risa y cada momento a tu lado, amore mio."],
+    ["Feliz año nuevo, mi amor","Gordaaa, se acaba 2026 y lo que más quiero es empezar 2027 contigo.\n\nEncima cumplimos 9 meses. De verdad que no me lo creo, tanto tiempo con alguien... Pero eso me demuestra que eres la indicada, la niña de mis ojos. Es que en verdad yo ya lo sabía desde ese día que te vi en el barrio.\n\nDe verdad, gorda, eres perfecta. Eres mi bebechita consentida y lo vas a ser toda la vida. Me encanta cuidarte, hacerte reír, darte sorpresas y ver esa carita que se te pone cuando algo te hace ilusión.\n\nGracias por estos 9 meses, por cada abrazo, cada beso y cada momento a tu lado. En 2027 quiero más de todo: más planes, más risas, más fotos juntos y más recuerdos que contar.\n\nQuiero que sepas lo mucho que te quiero, mi amor, y espero que te haya gustado este detallito que te he hecho. No quiero que llores con este texto... bueno, sí, pero de alegría.\n\nAsí que, gorda, feliz año nuevo y que lo disfrutes muchísimo, mi amor. Por este año y por todos los que nos quedan.\n\nTe amooo muchisisisimo ❤️"]
   ];
+  // Días extra (26-31): aparecen al pulsar "Ver" después del regalo 25
+  const XKEY = KEY + "_extra";
+  let extra = false;
+  try { extra = !DEBUG && localStorage.getItem(XKEY) === "1"; } catch (_) {}
+  const total = () => extra ? 31 : 25;
   let opened = new Set();
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "[]");
-    if (Array.isArray(saved)) opened = new Set(saved.filter(n => Number.isInteger(n) && n >= 1 && n <= 25));
+    const saved = JSON.parse((!DEBUG && localStorage.getItem(KEY)) || "[]");
+    if (Array.isArray(saved)) opened = new Set(saved.filter(n => Number.isInteger(n) && n >= 1 && n <= 31));
   } catch (_) {}
   const grid = document.getElementById("calendar");
   const modal = document.getElementById("modal");
   const close = document.getElementById("close");
   function save() {
+    if (DEBUG) return;
     try { localStorage.setItem(KEY, JSON.stringify([...opened].sort((a,b)=>a-b))); }
     catch (_) { /* Si el navegador bloquea el almacenamiento, el calendario sigue funcionando durante esta sesión. */ }
   }
   function updateProgress() {
     const n = sanitize().size;
-    document.getElementById("count").textContent = `${n} / 25 abiertos`;
-    document.getElementById("fill").style.width = `${n / 25 * 100}%`;
+    document.getElementById("count").textContent = `${n} / ${total()} abiertos`;
+    document.getElementById("fill").style.width = `${n / total() * 100}%`;
     document.getElementById("progress").setAttribute("aria-valuenow", n);
+    document.getElementById("progress").setAttribute("aria-valuemax", total());
   }
   const kittySrc = document.querySelector(".header-kitty").src;
   document.getElementById("modal-kitty").src = kittySrc;
@@ -819,18 +845,20 @@ img.fx-bit{width:46px;height:auto}
   function allowedDay() {
     const d = dateFmt.format(new Date(now()));             // AAAA-MM-DD en hora de España
     if (d < "2026-12-01") return 0;
-    if (d >= "2026-12-25") return 25;
+    if (d >= "2026-12-31") return 31;   // también vale a partir de enero
     return Number(d.slice(8, 10));
   }
   // Solo se conservan como abiertos los días seguidos desde el 1 y que ya les toque
   function sanitize() {
     const a = allowedDay(), ok = new Set();
-    for (let n = 1; n <= 25 && n <= a && opened.has(n) && (n !== 8 || audioUnlocked()); n++) ok.add(n);
+    if (DEBUG) return new Set([...opened].filter(n => n <= total()));
+    for (let n = 1; n <= total() && n <= a && opened.has(n) && (n !== 8 || audioUnlocked()); n++) ok.add(n);
     return ok;
   }
   // El audio del día 8 solo se puede escuchar desde el 8 de diciembre a las 8:00 (hora de España)
   const hourFmt = new Intl.DateTimeFormat("en-GB", {timeZone:TZ, hour:"numeric", hourCycle:"h23"});
   function audioUnlocked() {
+    if (DEBUG) return true;
     const t = new Date(now());
     const d = dateFmt.format(t);
     return d > "2026-12-08" || (d === "2026-12-08" && Number(hourFmt.format(t)) >= 8);
@@ -848,6 +876,7 @@ img.fx-bit{width:46px;height:auto}
   function stateOf(day) {
     const ok = sanitize();   // solo cuentan como abiertos los días seguidos y que ya les toque
     if (ok.has(day)) return "opened";
+    if (DEBUG) return "ready";
     if (day > allowedDay() || (day === 8 && !audioUnlocked())) return "locked";   // el día 8 se abre a las 8:00
     if (day > 1 && !ok.has(day - 1)) return "wait";
     return "ready";
@@ -873,7 +902,9 @@ img.fx-bit{width:46px;height:auto}
     const clean = sanitize();
     // Solo se borra lo inválido cuando la hora ya es fiable (así un reloj mal puesto no borra el progreso)
     if (netOffset !== null && clean.size !== opened.size) { opened = clean; save(); }
-    doors.forEach(([b, d]) => paint(b, d));
+    doors.forEach(([b, d]) => { b.hidden = d > total(); paint(b, d); });
+    document.querySelector(".subtitle").textContent = `${total()} sorpresitas de tu novio, con mucho cariño`;
+    grid.setAttribute("aria-label", `${total()} regalos del calendario`);
     updateVoiceLock();
     updateProgress();
   }
@@ -923,9 +954,36 @@ img.fx-bit{width:46px;height:auto}
   setInterval(refresh, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); syncTime(); } });
   updateProgress();
-  close.addEventListener("click", () => modal.classList.remove("show"));
-  modal.addEventListener("click", e => { if (e.target === modal) modal.classList.remove("show"); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") modal.classList.remove("show"); });
+  const more = document.getElementById("more");
+  const moreBtn = document.getElementById("more-btn");
+  document.getElementById("more-kitty").src = kittySrc;
+  function closeGift() {
+    if (!modal.classList.contains("show")) return;
+    modal.classList.remove("show");
+    if (shownDay === 25 && !extra) {
+      more.classList.add("show");
+      moreBtn.focus({preventScroll:true});
+    }
+  }
+  moreBtn.addEventListener("click", () => {
+    extra = true;
+    try { if (!DEBUG) localStorage.setItem(XKEY, "1"); } catch (_) {}
+    more.classList.remove("show");
+    refresh();
+    doors[25][0].scrollIntoView({behavior: reduceMotion ? "auto" : "smooth", block:"center"});
+    // los días nuevos aparecen uno a uno
+    doors.slice(25).forEach(([b], i) => {
+      if (!b.animate) return;
+      b.animate(reduceMotion ? [{opacity:0},{opacity:1}] : [
+        {opacity:0, transform:"scale(.3) rotate(-8deg)"},
+        {opacity:1, transform:"scale(1.12) rotate(2deg)", offset:.7},
+        {opacity:1, transform:"scale(1) rotate(0deg)"}
+      ], {duration:600, delay:700 + i * 550, easing:"ease-out", fill:"backwards"});
+    });
+  });
+  close.addEventListener("click", closeGift);
+  modal.addEventListener("click", e => { if (e.target === modal) closeGift(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeGift(); });
 })();
 </script>
 </body>
